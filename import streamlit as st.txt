@@ -1,0 +1,109 @@
+import streamlit as st
+import google.generativeai as genai
+
+# --- PAGE CONFIGURATION ---
+st.set_page_config(page_title="MATATAG Plan Generator", page_icon="📝", layout="wide")
+
+# --- CUSTOM CSS FOR STYLING ---
+st.markdown("""
+<style>
+    .main-header {font-size: 2.5rem; color: #1E88E5; text-align: center; font-weight: bold;}
+    .sub-header {font-size: 1.2rem; text-align: center; color: #555;}
+    div.stButton > button:first-child {background-color: #1E88E5; color: white; border-radius: 10px; width: 100%;}
+</style>
+""", unsafe_allow_html=True)
+
+# --- HEADER ---
+st.markdown('<p class="main-header">MATATAG Lesson Plan AI Generator</p>', unsafe_allow_html=True)
+st.markdown('<p class="sub-header">Powered by Google Gemini • Aligned with DepEd K-10 Curriculum</p>', unsafe_allow_html=True)
+st.divider()
+
+# --- SIDEBAR (API KEY) ---
+with st.sidebar:
+    st.header("⚙️ Settings")
+    api_key = st.text_input("Gemini API Key", type="password", help="Get your key from Google AI Studio")
+    st.info("Don't have a key? [Get one for free here](https://aistudio.google.com/).")
+    st.markdown("---")
+    st.warning("⚠️ Disclaimer: Always review AI-generated content for accuracy before use in class.")
+
+# --- MAIN FORM ---
+st.subheader("📋 Plan Details")
+
+with st.form("lesson_plan_form"):
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        subject = st.text_input("Subject", placeholder="e.g., Mathematics")
+        grade_level = st.text_input("Grade Level", placeholder="e.g., Grade 4")
+    
+    with col2:
+        topic = st.text_input("Topic/Focus", placeholder="e.g., Decimal Numbers")
+        quarter = st.selectbox("Quarter", ["1st Quarter", "2nd Quarter", "3rd Quarter", "4th Quarter"])
+
+    st.markdown("### Standards & Competencies")
+    content_std = st.text_area("Content Standard", placeholder="The learner demonstrates understanding of...", height=100)
+    perf_std = st.text_area("Performance Standard", placeholder="The learner is able to...", height=100)
+    competency = st.text_area("Learning Competency", placeholder="The learner reads, writes, compares...", height=100)
+
+    submitted = st.form_submit_button("✨ Generate Lesson Plan")
+
+# --- GENERATION LOGIC ---
+if submitted:
+    if not api_key:
+        st.error("❌ Please enter your Google Gemini API Key in the sidebar to proceed.")
+    else:
+        try:
+            genai.configure(api_key=api_key)
+            model = genai.GenerativeModel('gemini-1.5-flash')
+
+            prompt = f"""
+            Act as a DepEd Curriculum Specialist. Create a MATATAG K-10 Weekly Lesson Plan (DLL Format).
+            
+            Target: {grade_level} | Subject: {subject} | Topic: {topic} | {quarter}
+            
+            Standards:
+            1. Content: {content_std}
+            2. Performance: {perf_std}
+            3. Competency: {competency}
+            
+            OUTPUT FORMAT (Strict Markdown):
+            ## I. OBJECTIVES
+            *Specific cognitive, psychomotor, and affective goals.*
+
+            ## II. CONTENT
+            *Specific subject matter.*
+
+            ## III. LEARNING RESOURCES
+            *List generic references and materials.*
+
+            ## IV. PROCEDURES (4As Approach)
+            Create a table with columns: Day | Activity | Analysis | Abstraction | Application.
+            Ensure activities are student-centered.
+
+            ## V. REFLECTION
+            *Placeholder for teacher notes.*
+            """
+
+            with st.spinner("🤖 Drafting your lesson plan..."):
+                response = model.generate_content(prompt)
+
+            # Display Result
+            st.success("✅ Lesson Plan Generated Successfully!")
+            
+            tab1, tab2 = st.tabs(["📄 Preview", "💻 Raw Code"])
+            
+            with tab1:
+                st.markdown(response.text)
+            with tab2:
+                st.code(response.text)
+
+            # Download Button
+            st.download_button(
+                label="📥 Download as Markdown File",
+                data=response.text,
+                file_name=f"Lesson_Plan_{subject}_{grade_level}.md",
+                mime="text/markdown"
+            )
+
+        except Exception as e:
+            st.error(f"Error: {e}")
